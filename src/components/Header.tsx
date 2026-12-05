@@ -9,39 +9,46 @@ interface HeaderProps {
 
 export function Header({ hasActiveQuery, onResetLookup }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E6E1F4] print:static print:border-b print:bg-white">
-      <div className="max-w-[1120px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
-        <Link
-          to="/"
-          onClick={onResetLookup}
-          className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] focus-visible:ring-offset-2 rounded-md"
-          aria-label="CORIZO Certificate Verification Portal Home"
-        >
-          <CorizoLogo />
-        </Link>
+    <header className="bg-white border-b border-[#E6E1F4] print:bg-white">
+      <div className="h-1.5 bg-[#5B21B6]" aria-hidden="true" />
+      <div className="max-w-[1120px] mx-auto px-5 sm:px-8 py-3 sm:py-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-3">
+          {/* Left balancing spacer on desktop so logo stays optically centered */}
+          <div className="hidden sm:flex items-center">
+            <span className="text-xs font-semibold text-[#5A5270] whitespace-nowrap">
+              Certificate Verification Portal
+            </span>
+          </div>
 
-        <div className="hidden sm:flex items-center text-sm font-medium text-[#5A5270] whitespace-nowrap shrink-0">
-          Certificate Verification Portal
-        </div>
-
-        <div className="flex items-center shrink-0 print:hidden">
-          {hasActiveQuery ? (
-            <button
-              type="button"
+          {/* Center: Official CORIZO Logo on crisp white surface */}
+          <div className="flex justify-center">
+            <Link
+              to="/"
               onClick={onResetLookup}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#5B21B6] bg-[#F5F2FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] focus-visible:ring-offset-2"
+              className="inline-flex rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] focus-visible:ring-offset-2"
+              aria-label="CORIZO Certificate Verification Portal Home"
             >
-              <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Verify Another</span>
-            </button>
-          ) : (
-            <a
-              href="#certificate-lookup"
-              className="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-[#5B21B6] hover:bg-[#4C1D95] rounded-lg transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] focus-visible:ring-offset-2"
-            >
-              Verify ID
-            </a>
-          )}
+              <CorizoLogo variant="header" />
+            </Link>
+          </div>
+
+          {/* Right: Contextual lookup button */}
+          <div className="flex justify-center sm:justify-end print:hidden">
+            {hasActiveQuery ? (
+              <button
+                type="button"
+                onClick={onResetLookup}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#5B21B6] bg-[#F5F2FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] focus-visible:ring-offset-2"
+              >
+                <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Verify Another</span>
+              </button>
+            ) : (
+              <span className="sm:hidden text-xs font-semibold text-[#5A5270]">
+                Certificate Verification Portal
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </header>

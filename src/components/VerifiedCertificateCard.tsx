@@ -1,6 +1,7 @@
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import type { CertificateRecord } from '../types/certificate';
 import { CertificateQrPanel } from './CertificateQrPanel';
+import { CorizoLogo } from './CorizoLogo';
 
 interface VerifiedCertificateCardProps {
   certificate: CertificateRecord;
@@ -47,18 +48,21 @@ export function VerifiedCertificateCard({
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-8 divide-y divide-[#EFEBF8]">
           {/* STUDENT INFORMATION */}
-          <div className="px-6 sm:px-8 py-6 sm:py-7">
-            <h2 className="text-xs font-semibold text-[#5B21B6] tracking-wide">
-              Student Information
-            </h2>
-            <dl className="mt-3">
-              <div>
-                <dt className="text-xs font-medium text-[#6E6587]">Student Name</dt>
-                <dd className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18132A]">
-                  {certificate.studentName}
-                </dd>
-              </div>
-            </dl>
+          <div className="px-6 sm:px-8 py-6 sm:py-7 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xs font-semibold text-[#5B21B6] tracking-wide">
+                Student Information
+              </h2>
+              <dl className="mt-3">
+                <div>
+                  <dt className="text-xs font-medium text-[#6E6587]">Student Name</dt>
+                  <dd className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18132A]">
+                    {certificate.studentName}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <CorizoLogo variant="card" />
           </div>
 
           {/* CERTIFICATE INFORMATION */}
