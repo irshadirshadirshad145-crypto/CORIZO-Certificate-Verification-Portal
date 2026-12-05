@@ -22,5 +22,17 @@
     "endDate": "1 November 2026",
     "duration": "18 Days",
     "status": "ACTIVE"
+  },
+  {
+    "certificateId": "CRZ2026917",
+    "certificateType": "Internship",
+    "studentName": "NANDHINI L",
+    "courseName": "Data Analytics",
+    "category": "Internship",
+    "companyName": "CORIZO",
+    "startDate": "20 October 2026",
+    "endDate": "05 November 2026",
+    "duration": "17 Days",
+    "status": "ACTIVE"
   }
 ]
