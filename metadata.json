@@ -1,0 +1,6 @@
+{
+  "name": "CORIZO – Certificate Verification Portal",
+  "description": "Official CORIZO internship certificate verification portal with QR code authentication and high-resolution QR generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
