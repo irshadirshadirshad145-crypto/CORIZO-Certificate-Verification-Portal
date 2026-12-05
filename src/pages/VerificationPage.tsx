@@ -114,7 +114,7 @@ export function VerificationPage() {
 
   const handleVerifyRegisteredExample = () => {
     setInputError('');
-    navigate('/verify/COR-2026-001');
+    navigate('/verify/CRZ2026829');
   };
 
   return (
@@ -170,7 +170,7 @@ export function VerificationPage() {
                           setInputValue(e.target.value);
                           if (inputError) setInputError('');
                         }}
-                        placeholder="e.g., COR-2026-001"
+                        placeholder="e.g., CRZ2026829"
                         autoComplete="off"
                         spellCheck={false}
                         aria-invalid={Boolean(inputError)}
@@ -200,14 +200,14 @@ export function VerificationPage() {
                       id="certificate-id-hint"
                       className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6E6587]"
                     >
-                      <span>Format: COR-YYYY-NNN</span>
+                      <span>Example: CRZ2026829</span>
                       <span aria-hidden="true">·</span>
                       <button
                         type="button"
                         onClick={handleVerifyRegisteredExample}
                         className="font-mono font-semibold text-[#5B21B6] hover:text-[#4C1D95] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] rounded"
                       >
-                        Check registered ID: COR-2026-001
+                        Check registered ID: CRZ2026829
                       </button>
                     </div>
                   )}
@@ -295,7 +295,7 @@ export function VerificationPage() {
                     setInputValue(e.target.value);
                     if (inputError) setInputError('');
                   }}
-                  placeholder="Enter Certificate ID (e.g., COR-2026-001)"
+                  placeholder="Enter Certificate ID (e.g., CRZ2026829)"
                   autoComplete="off"
                   spellCheck={false}
                   className="w-full h-10 pl-10 pr-4 bg-[#FAF9FE] border border-[#D4CCE8] focus:bg-white focus:border-[#5B21B6] rounded-lg font-mono text-sm text-[#18132A] placeholder:text-[#968DB0] focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 transition-colors"

@@ -27,6 +27,9 @@ export function VerifiedCertificateCard({
             <h1 className="text-lg sm:text-xl font-bold text-[#14532D] leading-snug">
               ✓ Valid Certificate Verified
             </h1>
+            <p className="mt-0.5 text-xs sm:text-sm text-[#166534]">
+              This certificate has been verified against CORIZO&apos;s official certificate records.
+            </p>
           </div>
         </div>
 
@@ -116,14 +119,14 @@ export function VerifiedCertificateCard({
               </div>
 
               <div>
-                <dt className="text-xs font-medium text-[#6E6587]">Start Date</dt>
+                <dt className="text-xs font-medium text-[#6E6587]">Internship Start Date</dt>
                 <dd className="mt-1.5 text-sm sm:text-base font-medium text-[#18132A] tabular-nums">
                   {certificate.startDate}
                 </dd>
               </div>
 
               <div>
-                <dt className="text-xs font-medium text-[#6E6587]">End Date</dt>
+                <dt className="text-xs font-medium text-[#6E6587]">Internship End Date</dt>
                 <dd className="mt-1.5 text-sm sm:text-base font-medium text-[#18132A] tabular-nums">
                   {certificate.endDate}
                 </dd>
