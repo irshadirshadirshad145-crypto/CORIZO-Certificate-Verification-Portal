@@ -118,6 +118,11 @@ export function CertificateQrPanel({
             </a>
             <ExternalLink className="w-3.5 h-3.5 text-[#7C3AED] shrink-0 mt-0.5" aria-hidden="true" />
           </div>
+          {/\/\/(localhost|127\.0\.0\.1|ais-dev-|ais-pre-)/i.test(verificationUrl) && (
+            <p className="text-[11px] text-[#92400E] leading-relaxed">
+              Preview link detected. Deploy publicly or set <code className="font-mono font-semibold">BASE_URL</code> in <code className="font-mono">src/config.ts</code> before printing QR codes.
+            </p>
+          )}
         </div>
       </div>
 

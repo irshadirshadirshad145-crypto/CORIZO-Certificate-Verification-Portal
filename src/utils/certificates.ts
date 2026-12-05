@@ -1,3 +1,4 @@
+import { BASE_URL } from '../config';
 import rawCertificates from '../data/certificates.json';
 import type { CertificateRecord } from '../types/certificate';
 
@@ -14,14 +15,31 @@ export function normalizeCertificateId(rawId: string): string {
 }
 
 /**
+ * Resolve the public base URL used for QR code verification links.
+ * Priority: explicit override -> BASE_URL in src/config.ts -> VITE_PUBLIC_BASE_URL -> current browser origin.
+ */
+export function resolveBaseUrl(originOverride?: string): string {
+  const envUrl =
+    typeof import.meta !== 'undefined' &&
+    typeof import.meta.env?.VITE_PUBLIC_BASE_URL === 'string'
+      ? import.meta.env.VITE_PUBLIC_BASE_URL
+      : '';
+
+  const rawOrigin =
+    originOverride?.trim() ||
+    BASE_URL.trim() ||
+    envUrl.trim() ||
+    (typeof window !== 'undefined' && window.location.origin ? window.location.origin : '');
+
+  return rawOrigin.replace(/\/+$/, '');
+}
+
+/**
  * Build the canonical verification URL for a given Certificate ID.
  */
 export function buildVerificationUrl(certificateId: string, originOverride?: string): string {
   const cleanId = normalizeCertificateId(certificateId);
-  const rawOrigin =
-    originOverride ??
-    (typeof window !== 'undefined' && window.location.origin ? window.location.origin : '');
-  const cleanOrigin = rawOrigin.replace(/\/+$/, '');
+  const cleanOrigin = resolveBaseUrl(originOverride);
   return `${cleanOrigin}/verify/${encodeURIComponent(cleanId)}`;
 }
 

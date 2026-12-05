@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
+import { BASE_URL } from '../src/config';
 import type { CertificateRecord } from '../src/types/certificate';
 
 const CERTIFICATES_FILE = path.resolve(process.cwd(), 'src/data/certificates.json');
@@ -23,9 +24,10 @@ interface CliOptions {
 
 function parseArgs(argv: string[]): CliOptions {
   const defaultDomain =
-    process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL'
+    BASE_URL.trim() ||
+    (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL'
       ? process.env.APP_URL
-      : 'http://localhost:3000';
+      : 'http://localhost:3000');
 
   const options: CliOptions = {
     domain: defaultDomain,
