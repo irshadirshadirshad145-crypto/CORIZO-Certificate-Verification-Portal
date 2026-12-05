@@ -1,6 +1,3 @@
-import rawCertificates from '../data/certificates.json';
-import type { CertificateRecord } from '../types/certificate';
-
 /**
  * Normalize a user-supplied or URL-supplied Certificate ID.
  * Trims whitespace, safely decodes URL encoding, and uppercases for canonical matching.
@@ -11,47 +8,6 @@ export function normalizeCertificateId(rawId: string): string {
   } catch {
     return rawId.trim().toUpperCase();
   }
-}
-
-/**
- * Load all registered certificates while guaranteeing uniqueness of Certificate IDs.
- */
-const registeredCertificates: CertificateRecord[] = (() => {
-  const seen = new Set<string>();
-  const validRecords: CertificateRecord[] = [];
-
-  for (const item of rawCertificates as CertificateRecord[]) {
-    const id = normalizeCertificateId(item.certificateId);
-    if (!id || seen.has(id)) {
-      continue;
-    }
-    seen.add(id);
-    validRecords.push({
-      ...item,
-      certificateId: id,
-    });
-  }
-
-  return validRecords;
-})();
-
-const certificateIndex = new Map<string, CertificateRecord>(
-  registeredCertificates.map((record) => [record.certificateId, record])
-);
-
-/**
- * Look up a certificate strictly in the registered JSON database.
- * Returns null if the ID is empty or does not exist in the registry.
- */
-export function findCertificateById(rawId: string | undefined | null): CertificateRecord | null {
-  if (!rawId) {
-    return null;
-  }
-  const normalized = normalizeCertificateId(rawId);
-  if (!normalized) {
-    return null;
-  }
-  return certificateIndex.get(normalized) ?? null;
 }
 
 /**
@@ -66,47 +22,69 @@ export function buildVerificationUrl(certificateId: string, originOverride?: str
   return `${cleanOrigin}/verify/${encodeURIComponent(cleanId)}`;
 }
 
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 /**
- * Generate a strictly unique Certificate ID (e.g., COR-2026-001, COR-2026-002).
- * Never returns an ID that already exists in `existingRecords`.
+ * Convert an HTML date input string ("2026-10-15") to certificate display format ("15 October 2026").
  */
-export function generateUniqueCertificateId(
-  existingRecords: Pick<CertificateRecord, 'certificateId'>[],
-  year: number = new Date().getFullYear()
-): string {
-  const existingIds = new Set(
-    existingRecords.map((r) => normalizeCertificateId(r.certificateId))
-  );
-  const prefix = `COR-${year}-`;
-
-  let maxSequence = 0;
-  for (const id of existingIds) {
-    if (id.startsWith(prefix)) {
-      const numericPart = Number.parseInt(id.slice(prefix.length), 10);
-      if (Number.isFinite(numericPart) && numericPart > maxSequence) {
-        maxSequence = numericPart;
-      }
-    }
+export function formatIsoToCertificateDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) {
+    return isoDate.trim();
   }
-
-  let nextSequence = maxSequence + 1;
-  let candidate = `${prefix}${String(nextSequence).padStart(3, '0')}`;
-  while (existingIds.has(candidate)) {
-    nextSequence += 1;
-    candidate = `${prefix}${String(nextSequence).padStart(3, '0')}`;
+  const year = Number.parseInt(match[1], 10);
+  const monthIdx = Number.parseInt(match[2], 10) - 1;
+  const day = Number.parseInt(match[3], 10);
+  const monthName = MONTH_NAMES[monthIdx];
+  if (!monthName || day < 1 || day > 31) {
+    return isoDate.trim();
   }
-
-  return candidate;
+  return `${day} ${monthName} ${year}`;
 }
 
 /**
- * Calculate inclusive duration in days between two human-readable date strings.
+ * Convert a display date ("15 October 2026") back to HTML date input string ("2026-10-15").
+ */
+export function parseCertificateDateToIso(displayDate: string): string {
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(displayDate.trim());
+  if (isoMatch) {
+    return displayDate.trim();
+  }
+  const parsed = Date.parse(displayDate);
+  if (Number.isNaN(parsed)) {
+    return '';
+  }
+  const d = new Date(parsed);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Calculate inclusive duration in days between two dates (accepts ISO or human-readable strings).
  */
 export function calculateInclusiveDuration(startDate: string, endDate: string): string {
+  if (!startDate || !endDate) {
+    return '';
+  }
   const start = Date.parse(startDate);
   const end = Date.parse(endDate);
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) {
-    return 'N/A';
+    return '';
   }
   const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
   return diffDays === 1 ? '1 Day' : `${diffDays} Days`;

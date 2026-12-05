@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, QrCode, Search } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowRight, Loader2, Lock, QrCode, Search } from 'lucide-react';
 import { Header } from '../components/Header';
 import { VerifiedCertificateCard } from '../components/VerifiedCertificateCard';
 import { InvalidCertificateCard } from '../components/InvalidCertificateCard';
-import {
-  buildVerificationUrl,
-  findCertificateById,
-  normalizeCertificateId,
-} from '../utils/certificates';
-import type { VerificationOutcome } from '../types/certificate';
+import { buildVerificationUrl, normalizeCertificateId } from '../utils/certificates';
+import type { CertificateRecord, VerificationOutcome } from '../types/certificate';
+
+interface VerifyApiResponse {
+  status: 'verified' | 'revoked' | 'invalid';
+  queriedId?: string;
+  certificate?: CertificateRecord;
+}
 
 export function VerificationPage() {
   const { certificateId: routeParamId } = useParams<{ certificateId?: string }>();
@@ -19,7 +21,7 @@ export function VerificationPage() {
 
   const queryParamId = searchParams.get('id');
 
-  // Support legacy/query-based links (?id=COR-2026-001) by canonicalizing to /verify/:id
+  // Canonicalize query-based links (?id=COR-2026-001) to /verify/:certificateId
   useEffect(() => {
     if (!routeParamId && queryParamId) {
       const normalized = normalizeCertificateId(queryParamId);
@@ -37,28 +39,69 @@ export function VerificationPage() {
 
   const [inputValue, setInputValue] = useState(activeNormalizedId);
   const [inputError, setInputError] = useState('');
+  const [outcome, setOutcome] = useState<VerificationOutcome>(() =>
+    activeNormalizedId ? { status: 'loading', queriedId: activeNormalizedId } : { status: 'idle' }
+  );
 
   useEffect(() => {
     setInputValue(activeNormalizedId);
     setInputError('');
   }, [activeNormalizedId]);
 
-  const outcome: VerificationOutcome = useMemo(() => {
+  useEffect(() => {
     if (!activeNormalizedId) {
-      return { status: 'idle' };
+      setOutcome({ status: 'idle' });
+      return;
     }
-    const matched = findCertificateById(activeNormalizedId);
-    if (matched) {
-      return {
-        status: 'verified',
-        certificate: matched,
-        verificationUrl: buildVerificationUrl(matched.certificateId),
-      };
-    }
-    return {
-      status: 'invalid',
-      queriedId: activeNormalizedId,
-    };
+
+    const controller = new AbortController();
+    setOutcome({ status: 'loading', queriedId: activeNormalizedId });
+
+    fetch(`/api/verify/${encodeURIComponent(activeNormalizedId)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error('Verification service unavailable. Please try again.');
+        }
+        return (await res.json()) as VerifyApiResponse;
+      })
+      .then((payload) => {
+        if (payload.status === 'verified' && payload.certificate) {
+          setOutcome({
+            status: 'verified',
+            certificate: payload.certificate,
+            verificationUrl: buildVerificationUrl(payload.certificate.certificateId),
+          });
+        } else if (payload.status === 'revoked') {
+          setOutcome({
+            status: 'revoked',
+            queriedId: payload.queriedId || activeNormalizedId,
+          });
+        } else {
+          setOutcome({
+            status: 'invalid',
+            queriedId: payload.queriedId || activeNormalizedId,
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        setOutcome({
+          status: 'error',
+          queriedId: activeNormalizedId,
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Unable to reach the verification registry. Please try again.',
+        });
+      });
+
+    return () => controller.abort();
   }, [activeNormalizedId]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -212,10 +255,10 @@ export function VerificationPage() {
                     </li>
                     <li className="pt-5">
                       <p className="text-sm font-semibold text-[#18132A]">
-                        02. Automatic Registry Check
+                        02. Live Database Verification
                       </p>
                       <p className="mt-1 text-sm text-[#5A5270] leading-relaxed">
-                        The portal reads the Certificate ID from the URL and checks it against registered CORIZO records.
+                        The portal checks the exact Certificate ID against the secure CORIZO database without exposing other records.
                       </p>
                     </li>
                     <li className="pt-5">
@@ -223,20 +266,20 @@ export function VerificationPage() {
                         03. Confirm Authentic Details
                       </p>
                       <p className="mt-1 text-sm text-[#5A5270] leading-relaxed">
-                        Match the student name, internship course, company name, and dates against the physical or digital certificate.
+                        Active certificates display verified student and internship details; unregistered or revoked IDs are rejected.
                       </p>
                     </li>
                   </ol>
                 </div>
 
                 <p className="text-xs text-[#6E6587] border-t border-[#ECE8F6] pt-5 leading-relaxed">
-                  Only certificates formally registered under a unique CORIZO Certificate ID will display a verified status.
+                  Only active certificates registered under an official CORIZO Certificate ID display a verified status.
                 </p>
               </div>
             </div>
           </div>
         ) : (
-          /* ACTIVE VERIFICATION RESULT VIEW (VERIFIED OR INVALID) */
+          /* ACTIVE VERIFICATION RESULT VIEW */
           <div className="space-y-6">
             {/* COMPACT QUICK LOOKUP BAR */}
             <form
@@ -285,29 +328,87 @@ export function VerificationPage() {
               </p>
             )}
 
-            {outcome.status === 'verified' ? (
+            {outcome.status === 'loading' && (
+              <section
+                aria-busy="true"
+                className="bg-white border border-[#E6E1F4] rounded-xl p-10 flex flex-col items-center justify-center text-center gap-3"
+              >
+                <Loader2 className="w-6 h-6 text-[#5B21B6] animate-spin" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-[#18132A]">
+                    Verifying Certificate Record
+                  </p>
+                  <p className="mt-1 font-mono text-xs text-[#6E6587] tabular-nums">
+                    Checking {outcome.queriedId} against CORIZO database…
+                  </p>
+                </div>
+              </section>
+            )}
+
+            {outcome.status === 'verified' && (
               <VerifiedCertificateCard
                 certificate={outcome.certificate}
                 verificationUrl={outcome.verificationUrl}
               />
-            ) : (
+            )}
+
+            {outcome.status === 'revoked' && (
               <InvalidCertificateCard
                 queriedId={outcome.queriedId}
+                reason="revoked"
                 onTryAgain={handleResetLookup}
               />
+            )}
+
+            {outcome.status === 'invalid' && (
+              <InvalidCertificateCard
+                queriedId={outcome.queriedId}
+                reason="invalid"
+                onTryAgain={handleResetLookup}
+              />
+            )}
+
+            {outcome.status === 'error' && (
+              <section
+                role="alert"
+                className="bg-white border border-[#FECACA] rounded-xl p-6 sm:p-8 flex items-start gap-3.5"
+              >
+                <AlertCircle className="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-2">
+                  <h2 className="text-base font-bold text-[#7F1D1D]">
+                    Unable to Complete Verification
+                  </h2>
+                  <p className="text-sm text-[#5A5270]">{outcome.message}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/verify/${encodeURIComponent(outcome.queriedId)}`)}
+                    className="mt-2 inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#5B21B6] hover:bg-[#4C1D95] rounded-lg transition-colors cursor-pointer"
+                  >
+                    Retry Verification
+                  </button>
+                </div>
+              </section>
             )}
           </div>
         )}
       </main>
 
-      <footer className="border-t border-[#E6E1F4] bg-white mt-auto">
+      <footer className="border-t border-[#E6E1F4] bg-white mt-auto print:hidden">
         <div className="max-w-[1120px] mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6E6587]">
           <p className="font-medium text-[#4A4260]">
             © {new Date().getFullYear()} CORIZO. Certificate Verification Portal.
           </p>
-          <p>
-            Verify authenticity by comparing details with the issued certificate.
-          </p>
+          <div className="flex items-center gap-4">
+            <span>Verify authenticity by comparing details with the issued certificate.</span>
+            <span aria-hidden="true" className="text-[#D4CCE8]">·</span>
+            <Link
+              to="/admin"
+              className="inline-flex items-center gap-1 font-medium text-[#5A5270] hover:text-[#5B21B6] transition-colors whitespace-nowrap"
+            >
+              <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Admin Access</span>
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

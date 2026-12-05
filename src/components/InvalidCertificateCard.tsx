@@ -2,16 +2,20 @@ import { AlertTriangle, RotateCcw, ShieldX } from 'lucide-react';
 
 interface InvalidCertificateCardProps {
   queriedId: string;
+  reason?: 'invalid' | 'revoked';
   onTryAgain: () => void;
 }
 
 export function InvalidCertificateCard({
   queriedId,
+  reason = 'invalid',
   onTryAgain,
 }: InvalidCertificateCardProps) {
+  const isRevoked = reason === 'revoked';
+
   return (
     <section
-      aria-label="Invalid Certificate Notice"
+      aria-label={isRevoked ? 'Revoked Certificate Notice' : 'Invalid Certificate Notice'}
       className="bg-white border border-[#FECACA] rounded-xl overflow-hidden shadow-[0_1px_3px_rgba(24,19,42,0.04)]"
     >
       {/* RED WARNING HEADER */}
@@ -23,7 +27,7 @@ export function InvalidCertificateCard({
           <div>
             <p className="text-xs font-semibold text-[#991B1B]">Verification Status</p>
             <h1 className="text-lg sm:text-xl font-bold text-[#7F1D1D] leading-snug">
-              INVALID CERTIFICATE
+              {isRevoked ? 'CERTIFICATE REVOKED' : 'INVALID CERTIFICATE'}
             </h1>
           </div>
         </div>
@@ -34,18 +38,22 @@ export function InvalidCertificateCard({
           className="inline-flex items-center gap-1.5 bg-[#DC2626] text-white text-xs font-bold tracking-wider px-4 py-2 rounded-md whitespace-nowrap shrink-0"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>INVALID CERTIFICATE</span>
+          <span>{isRevoked ? 'REVOKED · INVALID' : 'INVALID CERTIFICATE'}</span>
         </div>
       </div>
 
-      {/* CLEAR EXPLANATION WITHOUT FAKE DETAILS */}
+      {/* CLEAR EXPLANATION WITHOUT FAKE OR STUDENT DETAILS */}
       <div className="px-6 sm:px-8 py-7 sm:py-8 space-y-6">
         <div className="space-y-2 max-w-2xl">
           <h2 className="text-base font-bold text-[#18132A]">
-            Certificate record not found
+            {isRevoked
+              ? 'This certificate has been revoked and is no longer valid'
+              : 'Certificate record not found'}
           </h2>
           <p className="text-sm sm:text-base text-[#5A5270] leading-relaxed">
-            The Certificate ID below does not match any registered record in the official CORIZO certificate database. Verify that the ID matches the code printed on the certificate or re-scan the certificate QR code.
+            {isRevoked
+              ? 'An authorized CORIZO administrator has revoked this certificate. It is not valid for verification and its details are withheld.'
+              : 'The Certificate ID below does not match any active record in the official CORIZO certificate database. Verify that the ID matches the code printed on the certificate or re-scan the certificate QR code.'}
           </p>
         </div>
 
@@ -59,7 +67,7 @@ export function InvalidCertificateCard({
           <div>
             <p className="text-xs font-medium text-[#6E6587]">Registry Result</p>
             <p className="mt-1 text-sm font-semibold text-[#991B1B]">
-              Unregistered / Not Found
+              {isRevoked ? 'Revoked by Administrator' : 'Unregistered / Not Found'}
             </p>
           </div>
         </div>
