@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Loader2, QrCode, Search } from 'lucide-react';
 import { Header } from '../components/Header';
@@ -90,7 +91,7 @@ export function VerificationPage() {
     return () => window.clearTimeout(timerId);
   }, [activeNormalizedId]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleaned = normalizeCertificateId(inputValue);
     if (!cleaned) {
