@@ -1,14 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
-import {
-  createCertificate,
-  getCertificateRecordById,
-  listCertificatesForAdmin,
-  normalizeCertificateId,
-} from '../server/db.ts';
-import type { CertificateDto } from '../server/db.ts';
+import type { CertificateRecord } from '../src/types/certificate';
 
+const CERTIFICATES_FILE = path.resolve(process.cwd(), 'src/data/certificates.json');
 const OUTPUT_DIR = path.resolve(process.cwd(), 'qr-codes');
 
 interface CliOptions {
@@ -58,7 +53,7 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case '--id':
         if (next) {
-          options.id = normalizeCertificateId(next);
+          options.id = next.trim().toUpperCase();
           i += 1;
         }
         break;
@@ -121,6 +116,10 @@ function parseArgs(argv: string[]): CliOptions {
   return options;
 }
 
+function normalizeId(rawId: string): string {
+  return rawId.trim().toUpperCase();
+}
+
 function calculateInclusiveDuration(startDate: string, endDate: string): string {
   const start = Date.parse(startDate);
   const end = Date.parse(endDate);
@@ -131,11 +130,60 @@ function calculateInclusiveDuration(startDate: string, endDate: string): string 
   return diffDays === 1 ? '1 Day' : `${diffDays} Days`;
 }
 
-async function writeQrPng(certificate: CertificateDto, domain: string): Promise<string> {
+function generateUniqueId(records: CertificateRecord[], year: number): string {
+  const existing = new Set(records.map((r) => normalizeId(r.certificateId)));
+  const prefix = `COR-${year}-`;
+
+  let maxSeq = 0;
+  for (const id of existing) {
+    if (id.startsWith(prefix)) {
+      const parsed = Number.parseInt(id.slice(prefix.length), 10);
+      if (Number.isFinite(parsed) && parsed > maxSeq) {
+        maxSeq = parsed;
+      }
+    }
+  }
+
+  let nextSeq = maxSeq + 1;
+  let candidate = `${prefix}${String(nextSeq).padStart(3, '0')}`;
+  while (existing.has(candidate)) {
+    nextSeq += 1;
+    candidate = `${prefix}${String(nextSeq).padStart(3, '0')}`;
+  }
+
+  return candidate;
+}
+
+function loadAndValidateRegistry(): CertificateRecord[] {
+  if (!fs.existsSync(CERTIFICATES_FILE)) {
+    throw new Error(`Certificate registry not found at ${CERTIFICATES_FILE}`);
+  }
+
+  const parsed = JSON.parse(fs.readFileSync(CERTIFICATES_FILE, 'utf-8')) as CertificateRecord[];
+  if (!Array.isArray(parsed)) {
+    throw new Error('Certificate registry JSON must be an array.');
+  }
+
+  const seen = new Set<string>();
+  for (const record of parsed) {
+    const id = normalizeId(record.certificateId);
+    if (!id) {
+      throw new Error('Encountered a certificate record with an empty certificateId.');
+    }
+    if (seen.has(id)) {
+      throw new Error(`Duplicate Certificate ID detected in registry: ${id}`);
+    }
+    seen.add(id);
+  }
+
+  return parsed;
+}
+
+async function writeQrPng(certificate: CertificateRecord, domain: string): Promise<string> {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
   const cleanDomain = domain.replace(/\/+$/, '');
-  const cleanId = normalizeCertificateId(certificate.certificateId);
+  const cleanId = normalizeId(certificate.certificateId);
   const safeFileToken = cleanId.replace(/[^A-Z0-9_-]/g, '');
   if (!safeFileToken) {
     throw new Error(`Invalid certificate ID for filename: "${cleanId}"`);
@@ -162,7 +210,6 @@ async function writeQrPng(certificate: CertificateDto, domain: string): Promise<
   console.log(`Generated QR PNG: ${path.relative(process.cwd(), outputPath)}`);
   console.log(`  Certificate ID : ${cleanId}`);
   console.log(`  Student Name   : ${certificate.studentName}`);
-  console.log(`  Status         : ${certificate.status}`);
   console.log(`  Verification   : ${verificationUrl}`);
 
   return outputPath;
@@ -170,24 +217,24 @@ async function writeQrPng(certificate: CertificateDto, domain: string): Promise<
 
 function printHelp() {
   console.log(`
-CORIZO Local QR Code Generator Utility (Database-Backed)
+CORIZO Local QR Code Generator Utility
 
 Usage:
   npm run generate-qr -- [options]
 
-Generate QR PNGs for all active certificates in SQLite:
-  npm run generate-qr -- --domain https://verify.corizo.in
+Generate QR PNGs for all registered certificates in src/data/certificates.json:
+  npm run generate-qr -- --domain https://your-vercel-domain.vercel.app
 
 Generate QR PNG for a single registered Certificate ID:
-  npm run generate-qr -- --id COR-2026-001 --domain https://verify.corizo.in
+  npm run generate-qr -- --id COR-2026-001 --domain https://your-vercel-domain.vercel.app
 
-Register a new student certificate into SQLite (auto-generates unique ID) and create its QR PNG:
+Register a new student certificate (auto-generates unique Certificate ID) and create its QR PNG:
   npm run generate-qr -- --add \\
     --student "JANE DOE" \\
     --course "DATA ANALYTICS" \\
     --start "15 October 2026" \\
     --end "1 November 2026" \\
-    --domain https://verify.corizo.in
+    --domain https://your-vercel-domain.vercel.app
 `);
 }
 
@@ -198,6 +245,8 @@ async function main() {
     return;
   }
 
+  const records = loadAndValidateRegistry();
+
   if (options.add) {
     if (!options.student || !options.course || !options.start || !options.end) {
       throw new Error(
@@ -205,38 +254,48 @@ async function main() {
       );
     }
 
+    const startParsed = new Date(options.start);
+    const year = Number.isNaN(startParsed.getTime())
+      ? new Date().getFullYear()
+      : startParsed.getFullYear();
+
+    const uniqueId = generateUniqueId(records, year);
     const duration = options.duration ?? calculateInclusiveDuration(options.start, options.end);
-    const created = createCertificate({
+
+    const newRecord: CertificateRecord = {
+      certificateId: uniqueId,
+      certificateType: options.type,
       studentName: options.student.toUpperCase(),
       courseName: options.course.toUpperCase(),
       category: options.category.toUpperCase(),
       companyName: options.company.toUpperCase(),
-      certificateType: options.type,
       startDate: options.start,
       endDate: options.end,
       duration,
-    });
+      status: 'ACTIVE',
+    };
 
-    console.log(`Registered new certificate ${created.certificateId} in data/corizo.db`);
-    await writeQrPng(created, options.domain);
+    records.push(newRecord);
+    fs.writeFileSync(CERTIFICATES_FILE, `${JSON.stringify(records, null, 2)}\n`, 'utf-8');
+    console.log(`Registered new certificate ${uniqueId} in src/data/certificates.json`);
+
+    await writeQrPng(newRecord, options.domain);
     return;
   }
 
-  if (options.id) {
-    const record = getCertificateRecordById(options.id);
-    if (!record) {
-      throw new Error(`Certificate ID "${options.id}" is not registered in the database.`);
-    }
-    await writeQrPng(record, options.domain);
-    return;
+  const targetRecords = options.id
+    ? records.filter((r) => normalizeId(r.certificateId) === options.id)
+    : records;
+
+  if (targetRecords.length === 0) {
+    throw new Error(
+      options.id
+        ? `Certificate ID "${options.id}" is not registered in src/data/certificates.json.`
+        : 'No registered certificates found in src/data/certificates.json.'
+    );
   }
 
-  const activeRecords = listCertificatesForAdmin({ status: 'ACTIVE' });
-  if (activeRecords.length === 0) {
-    throw new Error('No active registered certificates found in data/corizo.db.');
-  }
-
-  for (const record of activeRecords) {
+  for (const record of targetRecords) {
     await writeQrPng(record, options.domain);
   }
 }

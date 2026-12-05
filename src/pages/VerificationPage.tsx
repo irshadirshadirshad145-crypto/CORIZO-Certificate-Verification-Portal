@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Loader2, Lock, QrCode, Search } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowRight, Loader2, QrCode, Search } from 'lucide-react';
 import { Header } from '../components/Header';
 import { VerifiedCertificateCard } from '../components/VerifiedCertificateCard';
 import { InvalidCertificateCard } from '../components/InvalidCertificateCard';
-import { buildVerificationUrl, normalizeCertificateId } from '../utils/certificates';
-import type { CertificateRecord, VerificationOutcome } from '../types/certificate';
-
-interface VerifyApiResponse {
-  status: 'verified' | 'revoked' | 'invalid';
-  queriedId?: string;
-  certificate?: CertificateRecord;
-}
+import {
+  buildVerificationUrl,
+  normalizeCertificateId,
+  verifyCertificateById,
+} from '../utils/certificates';
+import type { VerificationOutcome } from '../types/certificate';
 
 export function VerificationPage() {
   const { certificateId: routeParamId } = useParams<{ certificateId?: string }>();
@@ -54,54 +52,42 @@ export function VerificationPage() {
       return;
     }
 
-    const controller = new AbortController();
     setOutcome({ status: 'loading', queriedId: activeNormalizedId });
 
-    fetch(`/api/verify/${encodeURIComponent(activeNormalizedId)}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error('Verification service unavailable. Please try again.');
-        }
-        return (await res.json()) as VerifyApiResponse;
-      })
-      .then((payload) => {
-        if (payload.status === 'verified' && payload.certificate) {
+    // Brief frame-aligned verification lookup against the bundled static JSON registry
+    const timerId = window.setTimeout(() => {
+      try {
+        const result = verifyCertificateById(activeNormalizedId);
+        if (result.status === 'verified') {
           setOutcome({
             status: 'verified',
-            certificate: payload.certificate,
-            verificationUrl: buildVerificationUrl(payload.certificate.certificateId),
+            certificate: result.certificate,
+            verificationUrl: buildVerificationUrl(result.certificate.certificateId),
           });
-        } else if (payload.status === 'revoked') {
+        } else if (result.status === 'revoked') {
           setOutcome({
             status: 'revoked',
-            queriedId: payload.queriedId || activeNormalizedId,
+            queriedId: result.queriedId,
           });
         } else {
           setOutcome({
             status: 'invalid',
-            queriedId: payload.queriedId || activeNormalizedId,
+            queriedId: result.queriedId || activeNormalizedId,
           });
         }
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return;
-        }
+      } catch (err: unknown) {
         setOutcome({
           status: 'error',
           queriedId: activeNormalizedId,
           message:
             err instanceof Error
               ? err.message
-              : 'Unable to reach the verification registry. Please try again.',
+              : 'Unable to read the certificate registry. Please try again.',
         });
-      });
+      }
+    }, 120);
 
-    return () => controller.abort();
+    return () => window.clearTimeout(timerId);
   }, [activeNormalizedId]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -255,10 +241,10 @@ export function VerificationPage() {
                     </li>
                     <li className="pt-5">
                       <p className="text-sm font-semibold text-[#18132A]">
-                        02. Live Database Verification
+                        02. Automatic Registry Check
                       </p>
                       <p className="mt-1 text-sm text-[#5A5270] leading-relaxed">
-                        The portal checks the exact Certificate ID against the secure CORIZO database without exposing other records.
+                        The portal reads the Certificate ID from the URL and checks it against registered CORIZO records.
                       </p>
                     </li>
                     <li className="pt-5">
@@ -266,14 +252,14 @@ export function VerificationPage() {
                         03. Confirm Authentic Details
                       </p>
                       <p className="mt-1 text-sm text-[#5A5270] leading-relaxed">
-                        Active certificates display verified student and internship details; unregistered or revoked IDs are rejected.
+                        Match the student name, internship course, company name, and dates against the physical or digital certificate.
                       </p>
                     </li>
                   </ol>
                 </div>
 
                 <p className="text-xs text-[#6E6587] border-t border-[#ECE8F6] pt-5 leading-relaxed">
-                  Only active certificates registered under an official CORIZO Certificate ID display a verified status.
+                  Only certificates formally registered under a unique CORIZO Certificate ID will display a verified status.
                 </p>
               </div>
             </div>
@@ -339,7 +325,7 @@ export function VerificationPage() {
                     Verifying Certificate Record
                   </p>
                   <p className="mt-1 font-mono text-xs text-[#6E6587] tabular-nums">
-                    Checking {outcome.queriedId} against CORIZO database…
+                    Checking {outcome.queriedId} against CORIZO registry…
                   </p>
                 </div>
               </section>
@@ -398,17 +384,9 @@ export function VerificationPage() {
           <p className="font-medium text-[#4A4260]">
             © {new Date().getFullYear()} CORIZO. Certificate Verification Portal.
           </p>
-          <div className="flex items-center gap-4">
-            <span>Verify authenticity by comparing details with the issued certificate.</span>
-            <span aria-hidden="true" className="text-[#D4CCE8]">·</span>
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1 font-medium text-[#5A5270] hover:text-[#5B21B6] transition-colors whitespace-nowrap"
-            >
-              <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Admin Access</span>
-            </Link>
-          </div>
+          <p>
+            Verify authenticity by comparing details with the issued certificate.
+          </p>
         </div>
       </footer>
     </div>

@@ -1,3 +1,6 @@
+import rawCertificates from '../data/certificates.json';
+import type { CertificateRecord } from '../types/certificate';
+
 /**
  * Normalize a user-supplied or URL-supplied Certificate ID.
  * Trims whitespace, safely decodes URL encoding, and uppercases for canonical matching.
@@ -22,70 +25,98 @@ export function buildVerificationUrl(certificateId: string, originOverride?: str
   return `${cleanOrigin}/verify/${encodeURIComponent(cleanId)}`;
 }
 
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+/**
+ * Build and validate an indexed map of registered certificates from the static JSON registry.
+ */
+function buildCertificateRegistry(): Map<string, CertificateRecord> {
+  if (!Array.isArray(rawCertificates)) {
+    throw new Error('Certificate registry data is malformed.');
+  }
+
+  const index = new Map<string, CertificateRecord>();
+  for (const entry of rawCertificates as CertificateRecord[]) {
+    if (!entry || typeof entry.certificateId !== 'string') {
+      continue;
+    }
+    const id = normalizeCertificateId(entry.certificateId);
+    if (!id || index.has(id)) {
+      continue;
+    }
+    index.set(id, {
+      certificateId: id,
+      certificateType: entry.certificateType || 'Internship Certificate',
+      studentName: entry.studentName,
+      courseName: entry.courseName,
+      category: entry.category,
+      companyName: entry.companyName,
+      startDate: entry.startDate,
+      endDate: entry.endDate,
+      duration: entry.duration,
+      status: entry.status === 'REVOKED' ? 'REVOKED' : 'ACTIVE',
+    });
+  }
+
+  return index;
+}
+
+const certificateRegistry = buildCertificateRegistry();
+
+export type LookupResult =
+  | { status: 'verified'; certificate: CertificateRecord }
+  | { status: 'revoked'; queriedId: string }
+  | { status: 'invalid'; queriedId: string };
 
 /**
- * Convert an HTML date input string ("2026-10-15") to certificate display format ("15 October 2026").
+ * Look up a Certificate ID strictly in the registered static JSON certificate database.
+ * Never returns 'verified' unless the ID exists in the registry and is ACTIVE.
  */
-export function formatIsoToCertificateDate(isoDate: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
-  if (!match) {
-    return isoDate.trim();
+export function verifyCertificateById(rawId: string | undefined | null): LookupResult {
+  const normalized = rawId ? normalizeCertificateId(rawId) : '';
+  if (!normalized || normalized.length > 64) {
+    return { status: 'invalid', queriedId: normalized };
   }
-  const year = Number.parseInt(match[1], 10);
-  const monthIdx = Number.parseInt(match[2], 10) - 1;
-  const day = Number.parseInt(match[3], 10);
-  const monthName = MONTH_NAMES[monthIdx];
-  if (!monthName || day < 1 || day > 31) {
-    return isoDate.trim();
+
+  const matched = certificateRegistry.get(normalized);
+  if (!matched) {
+    return { status: 'invalid', queriedId: normalized };
   }
-  return `${day} ${monthName} ${year}`;
+
+  if (matched.status === 'REVOKED') {
+    return { status: 'revoked', queriedId: matched.certificateId };
+  }
+
+  return { status: 'verified', certificate: matched };
 }
 
 /**
- * Convert a display date ("15 October 2026") back to HTML date input string ("2026-10-15").
+ * Generate a strictly unique Certificate ID (e.g., COR-2026-001, COR-2026-002).
+ * Never returns an ID that already exists in `existingRecords`.
  */
-export function parseCertificateDateToIso(displayDate: string): string {
-  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(displayDate.trim());
-  if (isoMatch) {
-    return displayDate.trim();
-  }
-  const parsed = Date.parse(displayDate);
-  if (Number.isNaN(parsed)) {
-    return '';
-  }
-  const d = new Date(parsed);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
+export function generateUniqueCertificateId(
+  existingRecords: Pick<CertificateRecord, 'certificateId'>[],
+  year: number = new Date().getFullYear()
+): string {
+  const existingIds = new Set(
+    existingRecords.map((r) => normalizeCertificateId(r.certificateId))
+  );
+  const prefix = `COR-${year}-`;
 
-/**
- * Calculate inclusive duration in days between two dates (accepts ISO or human-readable strings).
- */
-export function calculateInclusiveDuration(startDate: string, endDate: string): string {
-  if (!startDate || !endDate) {
-    return '';
+  let maxSequence = 0;
+  for (const id of existingIds) {
+    if (id.startsWith(prefix)) {
+      const numericPart = Number.parseInt(id.slice(prefix.length), 10);
+      if (Number.isFinite(numericPart) && numericPart > maxSequence) {
+        maxSequence = numericPart;
+      }
+    }
   }
-  const start = Date.parse(startDate);
-  const end = Date.parse(endDate);
-  if (Number.isNaN(start) || Number.isNaN(end) || end < start) {
-    return '';
+
+  let nextSequence = maxSequence + 1;
+  let candidate = `${prefix}${String(nextSequence).padStart(3, '0')}`;
+  while (existingIds.has(candidate)) {
+    nextSequence += 1;
+    candidate = `${prefix}${String(nextSequence).padStart(3, '0')}`;
   }
-  const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
-  return diffDays === 1 ? '1 Day' : `${diffDays} Days`;
+
+  return candidate;
 }

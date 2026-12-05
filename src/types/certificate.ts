@@ -10,25 +10,7 @@ export interface CertificateRecord {
   startDate: string;
   endDate: string;
   duration: string;
-}
-
-export interface AdminCertificateRecord extends CertificateRecord {
-  status: CertificateStatus;
-  revokedAt: string | null;
-  revocationReason: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CertificateFormPayload {
-  studentName: string;
-  courseName: string;
-  category: string;
-  duration: string;
-  companyName: string;
-  startDate: string;
-  endDate: string;
-  certificateType: string;
+  status?: CertificateStatus;
 }
 
 export type VerificationOutcome =
