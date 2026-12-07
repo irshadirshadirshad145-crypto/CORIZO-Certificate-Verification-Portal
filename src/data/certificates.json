@@ -57,5 +57,28 @@
       }
     ],
     "status": "ACTIVE"
+  },
+  {
+    "certificateId": "CRZ2026915",
+    "certificateType": "Certificate of Internship",
+    "studentName": "MOHAMMED SAALIH AMEEN T A",
+    "courseName": "Data Analytics",
+    "category": "Internship",
+    "companyName": "CORIZO",
+    "startDate": "20 October 2026",
+    "endDate": "05 November 2026",
+    "duration": "17 Days",
+    "description": "Successfully completed an internship in Data Analytics from 20 October 2026 to 05 November 2026, demonstrating diligence, consistency, determination, active participation, and innovation.",
+    "signatories": [
+      {
+        "name": "Hemant Ingle",
+        "title": "Academic Head"
+      },
+      {
+        "name": "Himanshu Singh",
+        "title": "Chief Marketing Officer"
+      }
+    ],
+    "status": "ACTIVE"
   }
 ]
