@@ -34,5 +34,28 @@
     "endDate": "05 November 2026",
     "duration": "17 Days",
     "status": "ACTIVE"
+  },
+  {
+    "certificateId": "CRZ2026921",
+    "certificateType": "Certificate of Internship",
+    "studentName": "Naren M",
+    "courseName": "Data Analytics",
+    "category": "Internship",
+    "companyName": "CORIZO",
+    "startDate": "20 October 2026",
+    "endDate": "05 November 2026",
+    "duration": "17 Days",
+    "description": "Successfully completed an internship in Data Analytics from 20 October 2026 to 05 November 2026, demonstrating diligence, consistency, determination, active participation, and innovation.",
+    "signatories": [
+      {
+        "name": "Hemant Ingle",
+        "title": "Academic Head"
+      },
+      {
+        "name": "Himanshu Singh",
+        "title": "Chief Marketing Officer"
+      }
+    ],
+    "status": "ACTIVE"
   }
 ]

@@ -1,5 +1,10 @@
 export type CertificateStatus = 'ACTIVE' | 'REVOKED';
 
+export interface CertificateSignatory {
+  name: string;
+  title: string;
+}
+
 export interface CertificateRecord {
   certificateId: string;
   certificateType: string;
@@ -10,6 +15,8 @@ export interface CertificateRecord {
   startDate: string;
   endDate: string;
   duration: string;
+  description?: string;
+  signatories?: CertificateSignatory[];
   status?: CertificateStatus;
 }
 

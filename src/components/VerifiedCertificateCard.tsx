@@ -144,6 +144,37 @@ export function VerifiedCertificateCard({
               </div>
             </dl>
           </div>
+
+          {certificate.description && (
+            <div className="px-6 sm:px-8 py-6 sm:py-7">
+              <h2 className="text-xs font-semibold text-[#5B21B6] tracking-wide">
+                Certificate Description
+              </h2>
+              <p className="mt-2.5 text-sm sm:text-base text-[#3D3654] leading-relaxed max-w-2xl">
+                {certificate.description}
+              </p>
+            </div>
+          )}
+
+          {certificate.signatories && certificate.signatories.length > 0 && (
+            <div className="px-6 sm:px-8 py-6 sm:py-7">
+              <h2 className="text-xs font-semibold text-[#5B21B6] tracking-wide">
+                Authorized Signatories
+              </h2>
+              <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {certificate.signatories.map((signatory) => (
+                  <div key={`${signatory.name}-${signatory.title}`}>
+                    <dt className="text-sm sm:text-base font-bold text-[#18132A]">
+                      {signatory.name}
+                    </dt>
+                    <dd className="mt-0.5 text-xs sm:text-sm font-medium text-[#6E6587]">
+                      {signatory.title}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
 
         {/* QR CODE PANEL */}

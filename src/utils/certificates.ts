@@ -70,6 +70,14 @@ function buildCertificateRegistry(): Map<string, CertificateRecord> {
       startDate: entry.startDate,
       endDate: entry.endDate,
       duration: entry.duration,
+      description: typeof entry.description === 'string' && entry.description.trim()
+        ? entry.description.trim()
+        : undefined,
+      signatories: Array.isArray(entry.signatories) && entry.signatories.length > 0
+        ? entry.signatories.filter(
+            (s) => s && typeof s.name === 'string' && typeof s.title === 'string'
+          )
+        : undefined,
       status: entry.status === 'REVOKED' ? 'REVOKED' : 'ACTIVE',
     });
   }
